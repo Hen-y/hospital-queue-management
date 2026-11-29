@@ -17,11 +17,16 @@ public abstract class Person {
     /**
      * Creates a person with a name.
      *
-     * @throws IllegalArgumentException if name is null or blank
+     * @throws IllegalArgumentException if name is null or blank, or
+     *         contains the | character (which separates fields in the
+     *         saved file)
      */
     public Person(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Name cannot be blank.");
+        }
+        if (name.indexOf('|') >= 0) {
+            throw new IllegalArgumentException("Name cannot contain the | character.");
         }
         this.name = name;
     }

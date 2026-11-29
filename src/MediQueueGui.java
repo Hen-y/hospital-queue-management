@@ -1,5 +1,8 @@
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.IOException;
 
 /**
  * MediQueueGui - the Swing window for MediQueue.
@@ -16,6 +19,7 @@ public class MediQueueGui {
 
     private final PatientQueue queue = new PatientQueue();
     private final ReportService report = new ReportService();
+    private final PatientFileStore store = new PatientFileStore(queue, report);
 
     private final JFrame frame = new JFrame("MediQueue");
     private final JTextField nameField = new JTextField(20);
@@ -42,7 +46,7 @@ public class MediQueueGui {
         form.add(searchField);
 
         // One button per action, in two rows
-        JPanel buttons = new JPanel(new GridLayout(2, 5, 8, 8));
+        JPanel buttons = new JPanel(new GridLayout(2, 6, 8, 8));
         JButton registerButton = new JButton("Register patient");
         JButton viewButton = new JButton("View queue");
         JButton selectButton = new JButton("Select by position");
@@ -53,6 +57,8 @@ public class MediQueueGui {
         JButton doctorButton = new JButton("Assign doctor");
         JButton reportButton = new JButton("Daily report");
         JButton listButton = new JButton("Patients and doctors");
+        JButton saveButton = new JButton("Save to file");
+        JButton loadButton = new JButton("Load from file");
         buttons.add(registerButton);
         buttons.add(viewButton);
         buttons.add(selectButton);
@@ -63,6 +69,8 @@ public class MediQueueGui {
         buttons.add(doctorButton);
         buttons.add(reportButton);
         buttons.add(listButton);
+        buttons.add(saveButton);
+        buttons.add(loadButton);
 
         JPanel top = new JPanel(new BorderLayout(8, 8));
         top.add(form, BorderLayout.NORTH);
@@ -87,6 +95,16 @@ public class MediQueueGui {
         doctorButton.addActionListener(e -> assignDoctor());
         reportButton.addActionListener(e -> showReport());
         listButton.addActionListener(e -> showPatientsAndDoctors());
+        saveButton.addActionListener(e -> saveData(true));
+        loadButton.addActionListener(e -> loadData());
+
+        // Save automatically when the window is closed
+        frame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                saveData(false);
+            }
+        });
 
         // A little space around the edge of the window
         ((JComponent) frame.getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -101,11 +119,6 @@ public class MediQueueGui {
 
     /** Registers a patient from the name and reason fields. */
     private void registerPatient() {
-        if (queue.isFull()) {
-            warn("The queue is full. Cannot register another patient right now.");
-            return;
-        }
-
         String name = nameField.getText().trim();
         String reason = reasonField.getText().trim();
 
@@ -118,7 +131,13 @@ public class MediQueueGui {
             return;
         }
 
-        Patient patient = new Patient(name, reason);
+        Patient patient;
+        try {
+            patient = new Patient(name, reason);
+        } catch (IllegalArgumentException e) {
+            warn(e.getMessage());
+            return;
+        }
         int position = queue.add(patient);
 
         nameField.setText("");
@@ -236,7 +255,12 @@ public class MediQueueGui {
         }
 
         Patient patient = queue.getAt(position);
-        patient.assignDoctor(new Doctor(doctorName));
+        try {
+            patient.assignDoctor(new Doctor(doctorName));
+        } catch (IllegalArgumentException e) {
+            warn(e.getMessage());
+            return;
+        }
         doctorField.setText("");
         showQueueWith(doctorName + " assigned to " + patient.getName() + ".");
     }
@@ -301,6 +325,35 @@ public class MediQueueGui {
             }
         }
         return false;
+    }
+
+    // ---------------------------------------------------------------
+    // Saving and loading
+    // ---------------------------------------------------------------
+
+    /**
+     * Saves the queue and the report. A failure always shows a pop-up;
+     * a success is shown in the results area when the user clicked Save,
+     * and is silent when the window is being closed.
+     */
+    private void saveData(boolean showResult) {
+        try {
+            String message = store.save();
+            if (showResult) {
+                showQueueWith(message);
+            }
+        } catch (IOException e) {
+            warn("Could not save: " + e.getMessage());
+        }
+    }
+
+    /** Loads the queue and the report; on any problem nothing is changed. */
+    private void loadData() {
+        try {
+            showQueueWith(store.load());
+        } catch (IOException e) {
+            warn("Could not load: " + e.getMessage() + " Nothing was changed.");
+        }
     }
 
     // ---------------------------------------------------------------

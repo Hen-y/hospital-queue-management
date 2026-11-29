@@ -1,49 +1,53 @@
+import java.util.ArrayList;
+
 /**
  * ReportService - consultation statistics for the daily report.
  *
  * Kept separate from the queue, since a completed patient may later be
- * removed from the queue but should still count in the report.
+ * removed from the queue but should still count in the report. The
+ * durations are held in an ArrayList, so no completed consultation is
+ * ever dropped.
  */
 public class ReportService {
 
-    /** The most completed consultations this session can record. */
-    public static final int CAPACITY = 20;
-
     /** The consultation duration, in seconds, of every patient completed so far. */
-    private final int[] completedDurations = new int[CAPACITY];
+    private final ArrayList<Integer> completedDurations = new ArrayList<Integer>();
 
-    /** How many entries in completedDurations are filled. */
-    private int completedCount = 0;
+    /** Records one completed consultation. */
+    public void recordCompletion(int seconds) {
+        completedDurations.add(seconds);
+    }
 
     /**
-     * Records one completed consultation. If the report array is full
-     * for this session, the duration is simply not added; the queue
-     * itself is unaffected.
+     * Replaces every recorded duration with the given ones. Used after a
+     * successful load, so loading twice never adds duplicates.
      */
-    public void recordCompletion(int seconds) {
-        if (completedCount >= completedDurations.length) {
-            return;
-        }
-        completedDurations[completedCount] = seconds;
-        completedCount++;
+    public void replaceWith(ArrayList<Integer> newDurations) {
+        completedDurations.clear();
+        completedDurations.addAll(newDurations);
+    }
+
+    /** The recorded durations, in seconds, in the order they were completed. */
+    public ArrayList<Integer> getDurations() {
+        return new ArrayList<Integer>(completedDurations);
     }
 
     /** How many completed consultations have been recorded. */
     public int getCompletedCount() {
-        return completedCount;
+        return completedDurations.size();
     }
 
     /** True if at least one consultation has been recorded. */
     public boolean hasData() {
-        return completedCount > 0;
+        return !completedDurations.isEmpty();
     }
 
     /** The shortest recorded consultation, in seconds. Call only if hasData(). */
     public int getShortest() {
-        int minimum = completedDurations[0];
-        for (int i = 1; i < completedCount; i++) {
-            if (completedDurations[i] < minimum) {
-                minimum = completedDurations[i];
+        int minimum = completedDurations.get(0);
+        for (int i = 1; i < completedDurations.size(); i++) {
+            if (completedDurations.get(i) < minimum) {
+                minimum = completedDurations.get(i);
             }
         }
         return minimum;
@@ -51,10 +55,10 @@ public class ReportService {
 
     /** The longest recorded consultation, in seconds. Call only if hasData(). */
     public int getLongest() {
-        int maximum = completedDurations[0];
-        for (int i = 1; i < completedCount; i++) {
-            if (completedDurations[i] > maximum) {
-                maximum = completedDurations[i];
+        int maximum = completedDurations.get(0);
+        for (int i = 1; i < completedDurations.size(); i++) {
+            if (completedDurations.get(i) > maximum) {
+                maximum = completedDurations.get(i);
             }
         }
         return maximum;
@@ -63,9 +67,9 @@ public class ReportService {
     /** The average recorded consultation, in seconds. Call only if hasData(). */
     public double getAverage() {
         int total = 0;
-        for (int i = 0; i < completedCount; i++) {
-            total += completedDurations[i];
+        for (int i = 0; i < completedDurations.size(); i++) {
+            total += completedDurations.get(i);
         }
-        return (double) total / completedCount;
+        return (double) total / completedDurations.size();
     }
 }

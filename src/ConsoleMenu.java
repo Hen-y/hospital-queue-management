@@ -1,3 +1,5 @@
+import java.io.IOException;
+
 /**
  * ConsoleMenu - the menu and all screen output.
  *
@@ -11,11 +13,14 @@ public class ConsoleMenu {
     private final PatientQueue queue;
     private final ReportService report;
     private final InputReader input;
+    private final PatientFileStore store;
 
-    public ConsoleMenu(PatientQueue queue, ReportService report, InputReader input) {
+    public ConsoleMenu(PatientQueue queue, ReportService report, InputReader input,
+                       PatientFileStore store) {
         this.queue = queue;
         this.report = report;
         this.input = input;
+        this.store = store;
     }
 
     /**
@@ -32,6 +37,7 @@ public class ConsoleMenu {
             handleChoice(choice);
         } while (choice != 0);
 
+        saveData(); // the data is saved automatically on the way out
         System.out.println("Goodbye.");
         input.close();
     }
@@ -50,7 +56,9 @@ public class ConsoleMenu {
         System.out.println("8. Assign a doctor");
         System.out.println("9. View the daily report");
         System.out.println("10. View patients and assigned doctors");
-        System.out.println("0. Exit");
+        System.out.println("11. Save data to file");
+        System.out.println("12. Load data from file");
+        System.out.println("0. Exit (saves automatically)");
     }
 
     /** Runs the action that matches one menu choice. */
@@ -86,6 +94,12 @@ public class ConsoleMenu {
             case 10:
                 showPatientsAndDoctors();
                 break;
+            case 11:
+                saveData();
+                break;
+            case 12:
+                loadData();
+                break;
             case 0:
                 break; // exiting is handled by the loop in run
             default:
@@ -101,15 +115,9 @@ public class ConsoleMenu {
     /**
      * Registers a new patient: asks for their name and reason for
      * visit, then adds them with status Waiting. Refuses blank input
-     * (Patient itself rejects a blank name or reason), and refuses to
-     * register once the queue is full.
+     * (Patient itself rejects a blank name or reason).
      */
     private void registerPatient() {
-        if (queue.isFull()) {
-            System.out.println("The queue is full. Cannot register another patient right now.");
-            return;
-        }
-
         System.out.print("Enter patient full name: ");
         String name = input.readLine().trim();
 
@@ -256,11 +264,16 @@ public class ConsoleMenu {
         System.out.print("Enter doctor's name: ");
         String doctor = input.readLine().trim();
 
+        if (doctor.isBlank()) {
+            System.out.println("Doctor's name cannot be blank. Assignment cancelled.");
+            return;
+        }
+
         Patient patient = queue.getAt(position);
         try {
             patient.assignDoctor(new Doctor(doctor));
         } catch (IllegalArgumentException e) {
-            System.out.println("Doctor's name cannot be blank. Assignment cancelled.");
+            System.out.println(e.getMessage() + " Assignment cancelled.");
             return;
         }
 
@@ -330,6 +343,31 @@ public class ConsoleMenu {
             }
         }
         return false;
+    }
+
+    // ---------------------------------------------------------------
+    // Saving and loading
+    // ---------------------------------------------------------------
+
+    /** Saves the queue and the report to their files and reports the result. */
+    private void saveData() {
+        try {
+            System.out.println(store.save());
+        } catch (IOException e) {
+            System.out.println("Could not save: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Loads the queue and the report from their files. If anything goes
+     * wrong the message says so and the current data is left untouched.
+     */
+    private void loadData() {
+        try {
+            System.out.println(store.load());
+        } catch (IOException e) {
+            System.out.println("Could not load: " + e.getMessage() + " Nothing was changed.");
+        }
     }
 
     // ---------------------------------------------------------------

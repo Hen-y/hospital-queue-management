@@ -1,56 +1,42 @@
+import java.util.ArrayList;
+
 /**
- * PatientQueue - the array-based queue of patients for one session.
+ * PatientQueue - the queue of patients for one session.
  *
- * Patients are held in a plain array (no collections). The filled part
- * of the array is always at the front with no gaps, and positions are
- * counted from 1 when shown to the user.
+ * Patients are held in an ArrayList, which grows as needed, so there is
+ * no fixed limit and no gaps to manage. Positions are counted from 1
+ * when shown to the user.
  */
 public class PatientQueue {
 
-    /** The largest number of patients this session can hold at once. */
-    public static final int CAPACITY = 20;
-
-    private final Patient[] patients = new Patient[CAPACITY];
-
-    /** How many of the CAPACITY positions are currently filled. */
-    private int count = 0;
+    private final ArrayList<Patient> patients = new ArrayList<Patient>();
 
     public int size() {
-        return count;
+        return patients.size();
     }
 
     public boolean isEmpty() {
-        return count == 0;
-    }
-
-    public boolean isFull() {
-        return count >= CAPACITY;
+        return patients.isEmpty();
     }
 
     /**
      * Checks whether a position (counting from 1) refers to a real,
      * currently filled patient. Every method that takes a position
-     * uses this one rule, so nothing reads or writes outside the
-     * filled part of the array.
+     * uses this one rule, so nothing reads or removes outside the list.
      */
     public boolean isValidPosition(int displayedPosition) {
         int index = displayedPosition - 1;
-        return index >= 0 && index < count;
+        return index >= 0 && index < patients.size();
     }
 
     /**
-     * Adds a patient at the next free position.
+     * Adds a patient at the end of the queue.
      *
-     * @return the position (from 1) the patient was added at, or -1 if
-     *         the queue is full
+     * @return the position (from 1) the patient was added at
      */
     public int add(Patient patient) {
-        if (isFull()) {
-            return -1;
-        }
-        patients[count] = patient;
-        count++;
-        return count;
+        patients.add(patient);
+        return patients.size();
     }
 
     /** Returns the patient at a position (from 1), or null if there is none. */
@@ -58,12 +44,12 @@ public class PatientQueue {
         if (!isValidPosition(displayedPosition)) {
             return null;
         }
-        return patients[displayedPosition - 1];
+        return patients.get(displayedPosition - 1);
     }
 
     /**
-     * Removes the patient at a position (from 1) and shifts every later
-     * patient back by one, so the array is left with no gaps.
+     * Removes the patient at a position (from 1). The list closes the
+     * gap itself, so every later patient moves up by one.
      *
      * @return the removed patient, or null if the position was invalid
      */
@@ -71,17 +57,17 @@ public class PatientQueue {
         if (!isValidPosition(displayedPosition)) {
             return null;
         }
+        return patients.remove(displayedPosition - 1);
+    }
 
-        int index = displayedPosition - 1;
-        Patient removed = patients[index];
-
-        for (int i = index; i < count - 1; i++) {
-            patients[i] = patients[i + 1];
-        }
-
-        count--;
-        patients[count] = null;
-        return removed;
+    /**
+     * Replaces the whole queue with the given patients, in order. Used
+     * after a successful load, so the queue is only ever changed once
+     * the whole file has been read and checked.
+     */
+    public void replaceWith(ArrayList<Patient> newPatients) {
+        patients.clear();
+        patients.addAll(newPatients);
     }
 
     /**
@@ -93,19 +79,17 @@ public class PatientQueue {
      */
     public int[] searchByName(String text) {
         String search = text.toLowerCase();
-        int[] matches = new int[count];
-        int matchCount = 0;
+        ArrayList<Integer> found = new ArrayList<Integer>();
 
-        for (int i = 0; i < count; i++) {
-            if (patients[i].getName().toLowerCase().contains(search)) {
-                matches[matchCount] = i + 1;
-                matchCount++;
+        for (int i = 0; i < patients.size(); i++) {
+            if (patients.get(i).getName().toLowerCase().contains(search)) {
+                found.add(i + 1);
             }
         }
 
-        int[] result = new int[matchCount];
-        for (int i = 0; i < matchCount; i++) {
-            result[i] = matches[i];
+        int[] result = new int[found.size()];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = found.get(i);
         }
         return result;
     }

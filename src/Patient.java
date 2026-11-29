@@ -27,18 +27,57 @@ public class Patient extends Person implements Reportable {
      * doctor yet. Rejects a blank name (checked by Person) or a blank
      * reason here, at the point the patient is created.
      *
-     * @throws IllegalArgumentException if name or reason is null or blank
+     * @throws IllegalArgumentException if name or reason is null or blank,
+     *         or contains the | character (which separates fields in the
+     *         saved file)
      */
     public Patient(String name, String reason) {
         super(name); // the parent constructor runs first and checks the name
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Reason for visit cannot be blank.");
         }
+        if (reason.indexOf('|') >= 0) {
+            throw new IllegalArgumentException("Reason for visit cannot contain the | character.");
+        }
         this.reason = reason;
         this.status = STATUS_ORDER[0];
         this.urgent = false;
         this.assignedDoctor = null;
         this.consultationStart = 0;
+    }
+
+    /**
+     * Rebuilds a patient from saved values. The constructor still checks
+     * the name and reason, and this method checks the rest, so a damaged
+     * saved file can never produce an invalid patient.
+     *
+     * @param doctorName the assigned doctor's name, or an empty string if none
+     * @throws IllegalArgumentException if any value is not valid
+     */
+    public static Patient restore(String name, String reason, String status,
+                                  boolean urgent, String doctorName, long consultationStart) {
+        Patient patient = new Patient(name, reason);
+
+        boolean knownStatus = false;
+        for (int i = 0; i < STATUS_ORDER.length; i++) {
+            if (STATUS_ORDER[i].equals(status)) {
+                knownStatus = true;
+            }
+        }
+        if (!knownStatus) {
+            throw new IllegalArgumentException("Unknown status \"" + status + "\".");
+        }
+        if (consultationStart < 0) {
+            throw new IllegalArgumentException("Consultation start cannot be negative.");
+        }
+
+        patient.status = status;
+        patient.urgent = urgent;
+        patient.consultationStart = consultationStart;
+        if (!doctorName.isEmpty()) {
+            patient.assignedDoctor = new Doctor(doctorName);
+        }
+        return patient;
     }
 
     // ---------------------------------------------------------------
@@ -65,6 +104,11 @@ public class Patient extends Person implements Reportable {
     /** True if a doctor has been assigned to this patient. */
     public boolean hasDoctor() {
         return assignedDoctor != null;
+    }
+
+    /** When the patient reached With Doctor, in milliseconds (0 if they have not). */
+    public long getConsultationStart() {
+        return consultationStart;
     }
 
     /** True once the patient has reached the final status. */

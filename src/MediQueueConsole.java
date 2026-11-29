@@ -5,18 +5,16 @@
  * patient, view and search the queue, move a patient through the stages
  * of a visit, assign a doctor, and see a simple report.
  *
- * All data is held in memory only, using arrays (no collections), and
- * is cleared when the program closes. This is an accepted limitation of
- * this version.
+ * Data is held in memory while the program runs and can be saved to,
+ * and loaded from, two text files; it is saved automatically on exit.
  *
  * The work is split across classes, all in this one folder:
- *   Patient         - one patient and the rules for their status
- *   PatientQueue    - the array-based queue
+ *   Person, Patient, Doctor, Reportable - the model
+ *   PatientQueue    - the queue of patients
  *   ReportService   - consultation statistics
+ *   PatientFileStore - saving to and loading from the text files
  *   InputReader     - safe keyboard input
  *   ConsoleMenu     - the menu and screen output
- *
-
  */
 public class MediQueueConsole {
 
@@ -25,7 +23,9 @@ public class MediQueueConsole {
         ReportService report = new ReportService();
         InputReader input = new InputReader();
 
-        ConsoleMenu menu = new ConsoleMenu(queue, report, input);
+        PatientFileStore store = new PatientFileStore(queue, report);
+
+        ConsoleMenu menu = new ConsoleMenu(queue, report, input, store);
         menu.run();
     }
 }
